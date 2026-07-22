@@ -1,4 +1,3 @@
-#![allow(clippy::collapsible_if)]
 use crate::pipeline::{Job, Pipeline, Step};
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
@@ -65,13 +64,12 @@ impl HistoryManager {
         let mut max_id = 0;
         if let Ok(entries) = std::fs::read_dir(&self.root) {
             for entry in entries.flatten() {
-                if let Some(name) = entry.file_name().to_str() {
-                    if let Some(id) = name
+                if let Some(name) = entry.file_name().to_str()
+                    && let Some(id) = name
                         .strip_prefix("build_")
                         .and_then(|s| s.parse::<u32>().ok())
-                    {
-                        max_id = max_id.max(id);
-                    }
+                {
+                    max_id = max_id.max(id);
                 }
             }
         }
@@ -83,12 +81,11 @@ impl HistoryManager {
         if let Ok(entries) = std::fs::read_dir(&self.root) {
             for entry in entries.flatten() {
                 let path = entry.path().join("record.json");
-                if path.exists() {
-                    if let Ok(content) = std::fs::read_to_string(path) {
-                        if let Ok(record) = serde_json::from_str::<BuildRecord>(&content) {
-                            history.push(record);
-                        }
-                    }
+                if path.exists()
+                    && let Ok(content) = std::fs::read_to_string(path)
+                    && let Ok(record) = serde_json::from_str::<BuildRecord>(&content)
+                {
+                    history.push(record);
                 }
             }
         }
@@ -295,55 +292,54 @@ impl Runner {
 
             if let Some(ws) = ws_opt {
                 let yaml_path = ws.join("pipeline.yaml");
-                if yaml_path.exists() {
-                    if let Ok(content) = tokio::fs::read_to_string(&yaml_path).await {
-                        if let Ok(mut new_pipeline) = Pipeline::from_yaml(&content) {
-                            let mut p = self.pipeline.lock().await;
-                            // Preserve repo/branch info
-                            new_pipeline.repository = p.repository.clone();
-                            new_pipeline.branch = p.branch.clone();
-                            *p = new_pipeline;
+                if yaml_path.exists()
+                    && let Ok(content) = tokio::fs::read_to_string(&yaml_path).await
+                    && let Ok(mut new_pipeline) = Pipeline::from_yaml(&content)
+                {
+                    let mut p = self.pipeline.lock().await;
+                    // Preserve repo/branch info
+                    new_pipeline.repository = p.repository.clone();
+                    new_pipeline.branch = p.branch.clone();
+                    *p = new_pipeline;
 
-                            // Re-initialize states with the new jobs
-                            let mut states = self.states.lock().await;
-                            // Keep the first state (Clone Workspace) if it was successful
-                            let clone_state = states[0].clone();
-                            states.clear();
-                            states.push(clone_state);
+                    // Re-initialize states with the new jobs
+                    let mut states = self.states.lock().await;
+                    // Keep the first state (Clone Workspace) if it was successful
+                    let clone_state = states[0].clone();
+                    states.clear();
+                    states.push(clone_state);
 
-                            if let Some(stages) = &p.stages {
-                                for stage in stages {
-                                    for j in &stage.jobs {
-                                        if j.name == "Clone Workspace" {
-                                            continue;
-                                        }
-                                        states.push(JobState {
-                                            name: j.name.clone(),
-                                            stage_name: stage.name.clone(),
-                                            status: JobStatus::Pending,
-                                            logs: Vec::new(),
-                                            start_time: None,
-                                            duration: None,
-                                            start_timestamp: None,
-                                        });
-                                    }
+                    if let Some(stages) = &p.stages {
+                        for stage in stages {
+                            for j in &stage.jobs {
+                                if j.name == "Clone Workspace" {
+                                    continue;
                                 }
-                            } else if let Some(jobs) = &p.jobs {
-                                for j in jobs {
-                                    if j.name == "Clone Workspace" {
-                                        continue;
-                                    }
-                                    states.push(JobState {
-                                        name: j.name.clone(),
-                                        stage_name: "Jobs".to_string(),
-                                        status: JobStatus::Pending,
-                                        logs: Vec::new(),
-                                        start_time: None,
-                                        duration: None,
-                                        start_timestamp: None,
-                                    });
-                                }
+                                states.push(JobState {
+                                    name: j.name.clone(),
+                                    stage_name: stage.name.clone(),
+                                    status: JobStatus::Pending,
+                                    logs: Vec::new(),
+                                    start_time: None,
+                                    duration: None,
+                                    start_timestamp: None,
+                                });
                             }
+                        }
+                    } else if let Some(jobs) = &p.jobs {
+                        for j in jobs {
+                            if j.name == "Clone Workspace" {
+                                continue;
+                            }
+                            states.push(JobState {
+                                name: j.name.clone(),
+                                stage_name: "Jobs".to_string(),
+                                status: JobStatus::Pending,
+                                logs: Vec::new(),
+                                start_time: None,
+                                duration: None,
+                                start_timestamp: None,
+                            });
                         }
                     }
                 }
@@ -610,11 +606,9 @@ impl Runner {
         };
         states[index].duration = Some(start.elapsed());
 
-        if success {
-            if let Some(artifacts) = &job.artifacts {
-                drop(states); // Release lock before calling async helper
-                self.collect_artifacts(index, &job.name, artifacts).await;
-            }
+        if success && let Some(artifacts) = &job.artifacts {
+            drop(states); // Release lock before calling async helper
+            self.collect_artifacts(index, &job.name, artifacts).await;
         }
     }
 
@@ -883,14 +877,14 @@ impl Runner {
         }
 
         let workspace_path = PathBuf::from(format!("target/workspace_{}", self.build_id));
-        if workspace_path.exists() {
-            if let Err(e) = tokio::fs::remove_dir_all(&workspace_path).await {
-                let mut states = self.states.lock().await;
-                states[0].logs.push(format!(
-                    "Warning: Could not clear workspace: {}. Try closing open files.",
-                    e
-                ));
-            }
+        if workspace_path.exists()
+            && let Err(e) = tokio::fs::remove_dir_all(&workspace_path).await
+        {
+            let mut states = self.states.lock().await;
+            states[0].logs.push(format!(
+                "Warning: Could not clear workspace: {}. Try closing open files.",
+                e
+            ));
         }
 
         // Ensure target directory exists
